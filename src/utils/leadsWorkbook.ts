@@ -1,5 +1,5 @@
 import type { Workbook } from "exceljs";
-import type { Lead } from "@/config/api";
+import type { LeadsExportLead } from "@/config/api";
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "في الانتظار",
@@ -26,7 +26,7 @@ const WORKSHEET_NAME = "العملاء المحتملين";
 interface ColumnDefinition {
   header: string;
   width: number;
-  value: (lead: Lead) => string | Date;
+  value: (lead: LeadsExportLead) => string | Date;
   isPhone?: boolean;
   isDate?: boolean;
   wrap?: boolean;
@@ -120,14 +120,46 @@ function measureWidth(value: string): number {
   );
 }
 
-export function buildLeadsExportFileName(reference: Date = new Date()): string {
+export function buildLeadsExportFileName(
+  reference: Date = new Date(),
+  range?: { from?: string; to?: string },
+): string {
   const year = reference.getFullYear();
   const month = String(reference.getMonth() + 1).padStart(2, "0");
   const day = String(reference.getDate()).padStart(2, "0");
-  return `leads-export-${year}-${month}-${day}.xlsx`;
+  const baseName = `leads-export-${year}-${month}-${day}`;
+
+  const from = formatRangeDate(range?.from);
+  const to = formatRangeDate(range?.to);
+
+  const suffix = [
+    from ? `from-${from}` : null,
+    to ? `to-${to}` : null,
+  ]
+    .filter(Boolean)
+    .join("_");
+
+  return `${baseName}${suffix ? `_${suffix}` : ""}.xlsx`;
 }
 
-export async function buildLeadsWorkbook(leads: Lead[]): Promise<Workbook> {
+// Renders the ISO value using the browser's local date so the file name
+// matches the day the user picked in the date input.
+function formatRangeDate(value?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    // Fall back to the ISO date portion for anything non-parseable.
+    return value.length >= 10 ? value.slice(0, 10) : null;
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export async function buildLeadsWorkbook(
+  leads: LeadsExportLead[],
+): Promise<Workbook> {
   const excelModule = (await import("exceljs")) as unknown as {
     default?: { Workbook: new () => Workbook };
     Workbook?: new () => Workbook;

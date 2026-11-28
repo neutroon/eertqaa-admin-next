@@ -1,13 +1,18 @@
-import { Lead } from "@/config/api";
+import { LeadsExportFilters, LeadsExportLead } from "@/config/api";
 import { leadsService } from "@/services/leads";
 import { buildLeadsExportFileName, buildLeadsWorkbook } from "./leadsWorkbook";
 
-export async function fetchAllLeadsForExport(): Promise<Lead[]> {
-  const response = await leadsService.getLeadsForExport();
+export async function fetchAllLeadsForExport(
+  filters?: LeadsExportFilters,
+): Promise<LeadsExportLead[]> {
+  const response = await leadsService.getLeadsForExport(filters);
   return response.leads || [];
 }
 
-export async function exportLeadsToExcel(leads: Lead[]): Promise<string> {
+export async function exportLeadsToExcel(
+  leads: LeadsExportLead[],
+  options?: { dateRange?: { from?: string; to?: string } },
+): Promise<string> {
   if (leads.length === 0) {
     throw new Error("لا توجد بيانات للتصدير");
   }
@@ -17,7 +22,7 @@ export async function exportLeadsToExcel(leads: Lead[]): Promise<string> {
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
-  const fileName = buildLeadsExportFileName();
+  const fileName = buildLeadsExportFileName(new Date(), options?.dateRange);
   const url = URL.createObjectURL(blob);
 
   try {
