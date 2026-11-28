@@ -10,7 +10,7 @@ import {
   BarsArrowDownIcon,
   ArrowDownTrayIcon,
 } from "@heroicons/react/24/outline";
-import { Lead, LeadsResponse, LeadsStatsResponse } from "@/config/api";
+import { Lead, LeadsResponse, LeadsStatsResponse, LeadsExportFilters } from "@/config/api";
 import { leadsService } from "@/services/leads";
 import { exportLeadsToExcel, fetchAllLeadsForExport } from "@/utils/leadsExport";
 import { useAuth, UserRole } from "@/contexts/AuthContext";
@@ -22,6 +22,7 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import ModernLeadsSearch from "./ModernLeadsSearch";
 import PageSizeSelect from "./PageSizeSelect";
 import LeadProfileModal from "./LeadProfileModal";
+import LeadsExportModal from "./LeadsExportModal";
 import { useSearchParams } from "next/navigation";
 
 interface LeadsManagementProps {
@@ -95,23 +96,45 @@ export default function LeadsManagement({
   const [isClaiming, setIsClaiming] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "table">("table");
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const { user } = useAuth();
   const canExport = allowExport && user?.role === UserRole.ADMIN;
 
-  const handleExportLeads = async () => {
+  const handleExportLeads = async (options: {
+    scope: "all" | "filtered";
+    dateFrom?: string;
+    dateTo?: string;
+  }) => {
     if (!canExport || isExporting) return;
 
     try {
       setIsExporting(true);
-      const leads = await fetchAllLeadsForExport();
+
+      const exportFilters: LeadsExportFilters =
+        options.scope === "filtered"
+          ? {
+              status: filters.status,
+              isLocked: filters.isLocked,
+              search: filters.search || undefined,
+              source: filters.source,
+            }
+          : {};
+
+      if (options.dateFrom) exportFilters.dateFrom = options.dateFrom;
+      if (options.dateTo) exportFilters.dateTo = options.dateTo;
+
+      const leads = await fetchAllLeadsForExport(exportFilters);
 
       if (leads.length === 0) {
         toast.info("لا توجد بيانات للتصدير");
         return;
       }
 
-      const fileName = await exportLeadsToExcel(leads);
+      const fileName = await exportLeadsToExcel(leads, {
+        dateRange: { from: options.dateFrom, to: options.dateTo },
+      });
       toast.success(`تم تصدير ${leads.length} عميل إلى ${fileName}`);
+      setIsExportModalOpen(false);
     } catch (error) {
       console.error("Failed to export leads:", error);
       toast.error(
@@ -297,7 +320,7 @@ export default function LeadsManagement({
         <div className="flex items-center gap-2">
           {canExport && (
             <button
-              onClick={handleExportLeads}
+              onClick={() => setIsExportModalOpen(true)}
               disabled={isExporting}
               className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 border border-green-600 rounded-lg text-sm font-medium text-green-700 bg-white hover:bg-green-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors shadow-sm whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
             >
@@ -443,6 +466,21 @@ export default function LeadsManagement({
           onRefresh();
         }}
       />
+
+      {/* Export Modal — mounted on demand so each open starts with fresh state */}
+      {isExportModalOpen && (
+        <LeadsExportModal
+          onClose={() => setIsExportModalOpen(false)}
+          currentFilters={{
+            search: filters.search,
+            status: filters.status,
+            isLocked: filters.isLocked,
+            source: filters.source,
+          }}
+          isExporting={isExporting}
+          onExport={handleExportLeads}
+        />
+      )}
     </div>
   );
 }

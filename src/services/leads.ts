@@ -6,6 +6,7 @@ import {
   UpdateLeadRequest,
   LeadsResponse,
   LeadsExportResponse,
+  LeadsExportFilters,
   ApiResponse,
   LeadsStatsResponse,
   LeadFeedback,
@@ -63,11 +64,21 @@ export class LeadsService {
   }
 
   // Get the complete lead dataset for the admin-only Excel export
-  async getLeadsForExport(): Promise<LeadsExportResponse> {
+  async getLeadsForExport(
+    filters?: LeadsExportFilters,
+  ): Promise<LeadsExportResponse> {
     try {
+      const queryParams: Record<string, string> = {};
+      if (filters?.status) queryParams.status = filters.status;
+      if (filters?.isLocked) queryParams.isLocked = filters.isLocked;
+      if (filters?.search) queryParams.search = filters.search;
+      if (filters?.source) queryParams.source = filters.source;
+      if (filters?.dateFrom) queryParams.dateFrom = filters.dateFrom;
+      if (filters?.dateTo) queryParams.dateTo = filters.dateTo;
+
       const response = await apiService.get<LeadsExportResponse>(
         API_CONFIG.ENDPOINTS.LEADS.EXPORT,
-        undefined,
+        queryParams,
         EXPORT_REQUEST_TIMEOUT,
       );
 

@@ -195,9 +195,34 @@ export interface LeadsResponse extends ApiResponse {
   leads: Lead[];
 }
 
+export interface LeadsExportFilters {
+  status?: string;
+  isLocked?: string;
+  search?: string;
+  source?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// Shape of the rows returned by GET /api/v1/leads/export
+// (the backend only selects the fields below for the Excel export).
+export interface LeadsExportLead {
+  name: string;
+  phone: string;
+  source?: string;
+  selectedProgram?: { name: string } | null;
+  learningPreference?: string;
+  status: string;
+  createdAt: string;
+  lastContactedAt?: string | null;
+  message?: string | null;
+  adminNote?: string | null;
+  assignedToSales?: { user: { name: string } } | null;
+}
+
 export interface LeadsExportResponse extends ApiResponse {
   total: number;
-  leads: Lead[];
+  leads: LeadsExportLead[];
 }
 
 export interface LeadsStatsResponse extends ApiResponse {
