@@ -24,7 +24,7 @@ import { UserRole } from "@/config/api";
 
 export default function UsersPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -55,8 +55,10 @@ export default function UsersPage() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!user || user.role !== UserRole.ADMIN) return;
     fetchUsers();
-  }, [page, role]);
+  }, [page, role, authLoading, user?.role]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,8 +88,16 @@ export default function UsersPage() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center h-[60vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      </div>
+    );
+  }
+
   // Role check: Only ADMIN can access this page
-  if (user && user.role !== UserRole.ADMIN) {
+  if (!user || user.role !== UserRole.ADMIN) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-6">
         <div className="h-24 w-24 rounded-3xl bg-red-50 flex items-center justify-center text-red-500 shadow-inner">

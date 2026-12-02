@@ -12,13 +12,15 @@ import { UserRole } from "@/config/api";
 
 export default function EditUserPage() {
   const router = useRouter();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isLoading: authLoading } = useAuth();
   const { id } = useParams();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
+    if (authLoading || !currentUser || currentUser.role !== UserRole.ADMIN) return;
+
     const fetchUser = async () => {
       try {
         const data = await userService.getUser(id as string);
@@ -35,7 +37,7 @@ export default function EditUserPage() {
     };
 
     fetchUser();
-  }, [id]);
+  }, [id, authLoading, currentUser?.role]);
 
   const handleSubmit = async (data: any) => {
     setIsSaving(true);
@@ -57,8 +59,15 @@ export default function EditUserPage() {
     }
   };
 
-  // Role check: Only ADMIN can access this page
-  if (currentUser && currentUser.role !== UserRole.ADMIN) {
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center h-[60vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      </div>
+    );
+  }
+
+  if (!currentUser || currentUser.role !== UserRole.ADMIN) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-6">
         <div className="h-24 w-24 rounded-3xl bg-red-50 flex items-center justify-center text-red-500 shadow-inner">
