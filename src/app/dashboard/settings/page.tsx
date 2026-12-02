@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 import { userService } from "@/services/users";
 import { 
   UserCircle, 
@@ -15,7 +15,8 @@ import {
   User,
   Loader2,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  MessageCircle
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -23,16 +24,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import WkilSettingsSection from "@/components/dashboard/settings/WkilSettingsSection";
 
 export default function SettingsPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
+  const isAdmin = user?.role === UserRole.ADMIN;
 
   const tabs = [
     { id: "profile", name: "الملف الشخصي", icon: UserCircle, color: "text-blue-600", bg: "bg-blue-50" },
     { id: "security", name: "الأمان", icon: Lock, color: "text-purple-600", bg: "bg-purple-50" },
     { id: "notifications", name: "الإشعارات", icon: Bell, color: "text-orange-600", bg: "bg-orange-50" },
     { id: "system", name: "إعدادات النظام", icon: Settings, color: "text-gray-600", bg: "bg-gray-50" },
+    ...(isAdmin
+      ? [{ id: "whatsapp", name: "واتساب (وكيل)", icon: MessageCircle, color: "text-emerald-600", bg: "bg-emerald-50" }]
+      : []),
   ];
 
   return (
@@ -84,6 +90,7 @@ export default function SettingsPage() {
             >
               {activeTab === "profile" && <ProfileSection />}
               {activeTab === "security" && <SecuritySection />}
+              {activeTab === "whatsapp" && isAdmin && <WkilSettingsSection />}
               {(activeTab === "notifications" || activeTab === "system") && (
                 <div className="p-12 flex flex-col items-center justify-center text-center space-y-4">
                   <div className="h-20 w-20 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">

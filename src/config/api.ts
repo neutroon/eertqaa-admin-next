@@ -46,6 +46,12 @@ export const API_CONFIG = {
       ONLINE_USERS: "/api/v1/users/online",
       ONLINE_SALES_AGENTS: "/api/v1/users/online/sales-agents",
     },
+    WKIL_SETTINGS: {
+      GET: "/api/v1/settings/wkil",
+      UPDATE: "/api/v1/settings/wkil",
+      TEST: "/api/v1/settings/wkil/test",
+      ENABLED: "/api/v1/settings/wkil/enabled",
+    },
   },
 } as const;
 
@@ -67,6 +73,7 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: {
     code: string;
+    details?: unknown;
   };
   timestamp?: string;
   statusCode?: number;
@@ -355,7 +362,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public message: string,
-    public error?: { code: string },
+    public error?: { code: string; details?: unknown },
   ) {
     super(message);
     this.name = "ApiError";
