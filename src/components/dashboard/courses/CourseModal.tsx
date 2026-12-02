@@ -7,7 +7,8 @@ import {
   UpdateCourseRequest, 
   CreateCourseRequest 
 } from "@/config/api";
-import { coursesService } from "@/services/courses";
+import { coursesService, looksLikeWhatsappGroupLink } from "@/services/courses";
+import { useAuth, UserRole } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -19,7 +20,8 @@ import {
   FileText, 
   CheckCircle,
   Plus,
-  Loader2
+  Loader2,
+  MessageCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +60,36 @@ export default function CourseModal({
   const [newFeature, setNewFeature] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  // WhatsApp group link: admin-only, stored apart from public course data.
+  const { user } = useAuth();
+  const isAdmin = user?.role === UserRole.ADMIN;
+  const [groupUrl, setGroupUrl] = useState("");
+  const [savedGroupUrl, setSavedGroupUrl] = useState("");
+  const [groupLoading, setGroupLoading] = useState(false);
+  const [groupError, setGroupError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAdmin || !course) return;
+    let cancelled = false;
+    setGroupLoading(true);
+    coursesService
+      .getWhatsappGroup(course.id)
+      .then((group) => {
+        if (cancelled) return;
+        setGroupUrl(group.inviteUrl ?? "");
+        setSavedGroupUrl(group.inviteUrl ?? "");
+      })
+      .catch(() => {
+        if (!cancelled) setGroupError("تعذر تحميل رابط الجروب الحالي");
+      })
+      .finally(() => {
+        if (!cancelled) setGroupLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course, isAdmin]);
+
   useEffect(() => {
     if (course) {
       setFormData({
@@ -75,16 +107,37 @@ export default function CourseModal({
     }
   }, [course]);
 
+  const groupChanged = isAdmin && groupUrl.trim() !== savedGroupUrl.trim();
+
+  // Saves the group link after the course itself. A failure here must not
+  // hide that the course was saved, so it is reported separately.
+  const saveGroupLink = async (courseId: string) => {
+    if (!groupChanged) return;
+    try {
+      const group = await coursesService.setWhatsappGroup(courseId, groupUrl.trim());
+      setGroupUrl(group.inviteUrl ?? "");
+      setSavedGroupUrl(group.inviteUrl ?? "");
+    } catch (error: any) {
+      toast.error(`تم حفظ البرنامج، لكن تعذر حفظ رابط الجروب: ${error?.message || "خطأ غير متوقع"}`);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (groupChanged && groupUrl.trim() && !looksLikeWhatsappGroupLink(groupUrl)) {
+      setGroupError("أدخل رابط دعوة جروب واتساب مثل https://chat.whatsapp.com/AbCdEf123456");
+      return;
+    }
     setIsLoading(true);
     try {
       if (course) {
         const updated = await coursesService.updateCourse(course.id, formData);
+        await saveGroupLink(course.id);
         onCourseUpdated(updated);
         toast.success("تم تحديث البرنامج بنجاح");
       } else {
         const created = await coursesService.createCourse(formData);
+        await saveGroupLink(created.id);
         onCourseCreated(created);
         toast.success("تم إضافة البرنامج بنجاح");
       }
@@ -204,6 +257,39 @@ export default function CourseModal({
               placeholder="اكتب وصفاً مفصلاً للبرنامج التدريبي..."
             />
           </div>
+
+          {/* WhatsApp group (admin only) */}
+          {isAdmin && (
+            <div className="space-y-2">
+              <Label htmlFor="course-whatsapp-group" className="text-gray-700 font-semibold">
+                رابط جروب الواتساب
+              </Label>
+              <div className="relative">
+                <MessageCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                <Input
+                  id="course-whatsapp-group"
+                  type="url"
+                  dir="ltr"
+                  inputMode="url"
+                  autoComplete="off"
+                  value={groupUrl}
+                  disabled={groupLoading}
+                  onChange={e => {
+                    setGroupUrl(e.target.value);
+                    setGroupError(null);
+                  }}
+                  aria-invalid={groupError ? true : undefined}
+                  aria-describedby="course-whatsapp-group-hint"
+                  className={`pr-10 h-12 rounded-xl border-gray-200 ${groupError ? "border-red-300" : ""}`}
+                  placeholder={groupLoading ? "جارٍ التحميل..." : "https://chat.whatsapp.com/..."}
+                />
+              </div>
+              <p id="course-whatsapp-group-hint" className={`text-xs ${groupError ? "font-bold text-red-600" : "text-gray-500"}`}>
+                {groupError ??
+                  "يُرسل للعميل في رسالة تأكيد واتساب عند التسجيل في هذا البرنامج. يظهر للمسؤولين فقط ولا يُعرض في الموقع. اتركه فارغًا لإزالته."}
+              </p>
+            </div>
+          )}
 
           {/* Features */}
           <div className="space-y-3">
