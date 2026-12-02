@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import AuthLoadingState from "@/components/auth/AuthLoadingState";
 import { userService, User, ListUsersResponse } from "@/services/users";
 import { UsersTable } from "@/components/dashboard/users/UsersTable";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,7 @@ import {
   ShieldCheck, 
   Headphones,
   ArrowRight,
-  ArrowLeft,
-  X
+  ArrowLeft
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -28,16 +28,18 @@ export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [role, setRole] = useState<UserRole | "ALL">("ALL");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<ListUsersResponse["pagination"] | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const isAdmin = user?.role === UserRole.ADMIN;
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setIsLoading(true);
     try {
       const data = await userService.listUsers({
-        search,
+        search: appliedSearch,
         role: role === "ALL" ? undefined : role,
         page,
         limit: 10,
@@ -52,18 +54,17 @@ export default function UsersPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [appliedSearch, role, page]);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user || user.role !== UserRole.ADMIN) return;
+    if (authLoading || !isAdmin) return;
     fetchUsers();
-  }, [page, role, authLoading, user?.role]);
+  }, [authLoading, isAdmin, fetchUsers]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
-    fetchUsers();
+    setAppliedSearch(search);
   };
 
   const handleToggleStatus = async (user: User) => {
@@ -89,15 +90,11 @@ export default function UsersPage() {
   };
 
   if (authLoading) {
-    return (
-      <div className="flex items-center justify-center h-[60vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <AuthLoadingState />;
   }
 
   // Role check: Only ADMIN can access this page
-  if (!user || user.role !== UserRole.ADMIN) {
+  if (!isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-6">
         <div className="h-24 w-24 rounded-3xl bg-red-50 flex items-center justify-center text-red-500 shadow-inner">
