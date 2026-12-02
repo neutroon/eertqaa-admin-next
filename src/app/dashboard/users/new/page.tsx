@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import AuthLoadingState from "@/components/auth/AuthLoadingState";
 import { userService } from "@/services/users";
 import { UserForm } from "@/components/dashboard/users/UserForm";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,8 @@ import { UserRole } from "@/config/api";
 
 export default function NewUserPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  const isAdmin = user?.role === UserRole.ADMIN;
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (data: any) => {
@@ -29,8 +31,11 @@ export default function NewUserPage() {
     }
   };
 
-  // Role check: Only ADMIN can access this page
-  if (user && user.role !== UserRole.ADMIN) {
+  if (authLoading) {
+    return <AuthLoadingState />;
+  }
+
+  if (!isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-6">
         <div className="h-24 w-24 rounded-3xl bg-red-50 flex items-center justify-center text-red-500 shadow-inner">

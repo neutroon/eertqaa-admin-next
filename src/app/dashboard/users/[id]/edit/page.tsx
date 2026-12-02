@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import AuthLoadingState from "@/components/auth/AuthLoadingState";
 import { userService, User } from "@/services/users";
 import { UserForm } from "@/components/dashboard/users/UserForm";
 import { Button } from "@/components/ui/button";
@@ -12,13 +13,16 @@ import { UserRole } from "@/config/api";
 
 export default function EditUserPage() {
   const router = useRouter();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isLoading: authLoading } = useAuth();
   const { id } = useParams();
+  const isAdmin = currentUser?.role === UserRole.ADMIN;
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
+    if (authLoading || !isAdmin) return;
+
     const fetchUser = async () => {
       try {
         const data = await userService.getUser(id as string);
@@ -35,7 +39,7 @@ export default function EditUserPage() {
     };
 
     fetchUser();
-  }, [id]);
+  }, [id, authLoading, isAdmin, router]);
 
   const handleSubmit = async (data: any) => {
     setIsSaving(true);
@@ -57,8 +61,11 @@ export default function EditUserPage() {
     }
   };
 
-  // Role check: Only ADMIN can access this page
-  if (currentUser && currentUser.role !== UserRole.ADMIN) {
+  if (authLoading) {
+    return <AuthLoadingState />;
+  }
+
+  if (!isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-6">
         <div className="h-24 w-24 rounded-3xl bg-red-50 flex items-center justify-center text-red-500 shadow-inner">
