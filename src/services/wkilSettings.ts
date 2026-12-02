@@ -30,6 +30,8 @@ export interface WkilSettingsView {
   hasSigningSecret: boolean;
   signingSecretHint: string | null;
   encryptionReady: boolean;
+  /** Enabled, but the server cannot decrypt the stored secret: nothing is sent. */
+  deliveryPaused: boolean;
   canEnable: boolean;
   validation: WkilValidation;
   stats: { last24h: { accepted: number; pending: number; failed: number } };
@@ -42,6 +44,8 @@ export interface UpdateWkilSettingsRequest {
   /** Omit (or send empty) to keep the stored secret. */
   signingSecret?: string;
 }
+
+export const WKIL_TEST_TIMEOUT_MS = 30_000;
 
 function unwrap(data: WkilSettingsView | undefined): WkilSettingsView {
   if (!data) {
@@ -88,8 +92,12 @@ export class WkilSettingsService {
   }
 
   async testConnection() {
+    // The backend makes two sequential WKIL calls (up to 10s each), so the
+    // default request timeout would abort a slow but successful test.
     const response = await apiService.post<WkilSettingsView>(
-      API_CONFIG.ENDPOINTS.WKIL_SETTINGS.TEST
+      API_CONFIG.ENDPOINTS.WKIL_SETTINGS.TEST,
+      undefined,
+      WKIL_TEST_TIMEOUT_MS
     );
     return unwrap(response.data);
   }

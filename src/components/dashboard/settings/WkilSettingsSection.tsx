@@ -126,6 +126,13 @@ function isDirty(form: FormState, settings: WkilSettingsView) {
 
 function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
   const [form, setForm] = useState<FormState>(() => toForm(settings));
+  // The server copy this form was last synced from. When fresher settings
+  // arrive (refetch, another admin), adopt them unless the admin has edits.
+  const [syncedFrom, setSyncedFrom] = useState(settings);
+  if (settings !== syncedFrom) {
+    if (!isDirty(form, syncedFrom)) setForm(toForm(settings));
+    setSyncedFrom(settings);
+  }
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const updateMutation = useUpdateWkilSettings();
@@ -174,6 +181,7 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
       {
         onSuccess: (data) => {
           setForm(toForm(data));
+          setSyncedFrom(data);
           toast.success(
             settings.enabled && !data.enabled
               ? "تم حفظ بيانات الاتصال. تم إيقاف الإرسال مؤقتًا حتى تختبر الاتصال من جديد."
@@ -219,6 +227,22 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
   return (
     <div className="p-8 space-y-8">
       <StatusHeader settings={settings} />
+
+      {settings.deliveryPaused && (
+        <div
+          role="alert"
+          className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3"
+        >
+          <ShieldAlert className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+          <div className="text-sm text-red-800 leading-relaxed space-y-1">
+            <p className="font-bold">الإرسال متوقف: تعذّر قراءة مفتاح التوقيع المحفوظ</p>
+            <p>
+              تغيّر مفتاح التشفير على الخادم، لذلك لا تُرسل أي رسائل حاليًا. أعد إدخال مفتاح
+              التوقيع واحفظه، ثم اختبر الاتصال وفعّله من جديد.
+            </p>
+          </div>
+        </div>
+      )}
 
       {!settings.encryptionReady && (
         <div
@@ -377,7 +401,7 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
       <StepCard
         step={3}
         title="التفعيل"
-        description="عند التفعيل تُرسل رسالة تأكيد عبر واتساب لكل عميل محتمل جديد."
+        description="عند التفعيل تُرسل رسالة تأكيد عبر واتساب لكل عميل محتمل جديد. تأكد أولًا أن الربط مُفعّل داخل وكيل وأن استدعاءات الطلبات (callbacks) معطّلة؛ إذا رفض وكيل الاتصال سيتوقف الإرسال تلقائيًا وتبقى الرسائل معلّقة حتى تعيد الاختبار."
       >
         <EnableToggle
           settings={settings}
@@ -392,9 +416,10 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
 
 // ---------------------------------------------------------------------------
 
-type BadgeKind = "enabled" | "disabled" | "needs-test" | "failed";
+type BadgeKind = "enabled" | "paused" | "disabled" | "needs-test" | "failed";
 
 function getBadge(settings: WkilSettingsView): BadgeKind {
+  if (settings.enabled && settings.deliveryPaused) return "paused";
   if (settings.enabled) return "enabled";
   if (settings.validation.status === "failed") return "failed";
   if (settings.validation.status === "never" || settings.validation.status === "stale") {
@@ -408,6 +433,11 @@ const BADGES: Record<BadgeKind, { label: string; className: string; icon: typeof
     label: "مفعّل",
     className: "bg-green-50 text-green-700 border-green-100",
     icon: CheckCircle2,
+  },
+  paused: {
+    label: "متوقف مؤقتًا",
+    className: "bg-red-50 text-red-700 border-red-100",
+    icon: ShieldAlert,
   },
   disabled: {
     label: "غير مفعّل",
