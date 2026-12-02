@@ -156,6 +156,13 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
     });
   };
 
+  // The server binds the stored secret to its destination, so changing the
+  // URL or integration key requires entering the secret again.
+  const destinationChanged =
+    settings.hasSigningSecret &&
+    (form.apiBaseUrl.trim().replace(/\/+$/, "") !== (settings.apiBaseUrl ?? "") ||
+      form.integrationKey.trim() !== (settings.integrationKey ?? ""));
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings.encryptionReady) return;
@@ -165,6 +172,8 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
     if (!form.integrationKey.trim()) localErrors.integrationKey = "هذا الحقل مطلوب";
     if (!settings.hasSigningSecret && !form.signingSecret) {
       localErrors.signingSecret = "مفتاح التوقيع مطلوب عند الإعداد لأول مرة";
+    } else if (destinationChanged && !form.signingSecret) {
+      localErrors.signingSecret = "أعد إدخال مفتاح التوقيع عند تغيير رابط الواجهة أو مفتاح التكامل";
     }
     if (Object.keys(localErrors).length) {
       setFieldErrors(localErrors);
@@ -310,7 +319,9 @@ function WkilSettingsContent({ settings }: { settings: WkilSettingsView }) {
               error={fieldErrors.signingSecret}
               hint={
                 settings.hasSigningSecret
-                  ? "اتركه فارغًا للإبقاء على المفتاح الحالي"
+                  ? destinationChanged
+                    ? "غيّرت رابط الواجهة أو مفتاح التكامل، لذا أعد إدخال مفتاح التوقيع"
+                    : "اتركه فارغًا للإبقاء على المفتاح الحالي"
                   : "مطلوب عند الإعداد لأول مرة. لا يُعرض المفتاح بعد حفظه."
               }
             >
