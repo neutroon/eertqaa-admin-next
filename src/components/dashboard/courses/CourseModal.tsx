@@ -276,7 +276,7 @@ export default function CourseModal({
                 <MessageCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                 <Input
                   id="course-whatsapp-group"
-                  type="url"
+                  type="text"
                   dir="ltr"
                   inputMode="url"
                   autoComplete="off"
