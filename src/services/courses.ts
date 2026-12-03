@@ -10,6 +10,20 @@ import {
   // SelectedCoursesResponse,
 } from "@/config/api";
 
+export interface CourseWhatsappGroup {
+  courseId: string;
+  inviteUrl: string | null;
+  inviteCode: string | null;
+  updatedAt: string | null;
+}
+
+/** Loose client-side check; the server normalizes and validates strictly. */
+export function looksLikeWhatsappGroupLink(value: string): boolean {
+  return /^(https?:\/\/)?chat\.whatsapp\.com\/[A-Za-z0-9]{10,64}\/?([?#].*)?$/i.test(
+    value.trim(),
+  );
+}
+
 export class CoursesService {
   async getAllCourses(params?: {
     search?: string;
@@ -93,6 +107,25 @@ export class CoursesService {
       console.error("Update course error:", error);
       throw error;
     }
+  }
+
+  // WhatsApp group invite link (admin only; never part of public course data)
+  async getWhatsappGroup(courseId: string): Promise<CourseWhatsappGroup> {
+    const response = await apiService.get<CourseWhatsappGroup>(
+      `${API_CONFIG.ENDPOINTS.COURSES.GET_ALL}/${courseId}/whatsapp-group`,
+    );
+    if (!response.data) throw new Error(response.message || "Failed to load WhatsApp group");
+    return response.data;
+  }
+
+  /** Saves the link; an empty string removes it. */
+  async setWhatsappGroup(courseId: string, inviteUrl: string): Promise<CourseWhatsappGroup> {
+    const response = await apiService.put<CourseWhatsappGroup>(
+      `${API_CONFIG.ENDPOINTS.COURSES.UPDATE}/${courseId}/whatsapp-group`,
+      { inviteUrl },
+    );
+    if (!response.data) throw new Error(response.message || "Failed to save WhatsApp group");
+    return response.data;
   }
 
   // Delete a lead
