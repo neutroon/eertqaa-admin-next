@@ -37,6 +37,8 @@ interface CourseModalProps {
   onRefresh: () => void;
 }
 
+const GROUP_LINK_HINT = "أدخل رابط دعوة جروب واتساب مثل https://chat.whatsapp.com/AbCdEf123456";
+
 export default function CourseModal({
   course,
   onClose,
@@ -118,14 +120,20 @@ export default function CourseModal({
       setGroupUrl(group.inviteUrl ?? "");
       setSavedGroupUrl(group.inviteUrl ?? "");
     } catch (error: any) {
-      toast.error(`تم حفظ البرنامج، لكن تعذر حفظ رابط الجروب: ${error?.message || "خطأ غير متوقع"}`);
+      // A 422 means the server rejected the link itself; its generic
+      // "Validation failed" message would not tell the admin why.
+      const reason = error?.status === 422 ? GROUP_LINK_HINT : error?.message || "خطأ غير متوقع";
+      toast.error(`تم حفظ البرنامج، لكن تعذر حفظ رابط الجروب: ${reason}`);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (groupChanged && groupUrl.trim() && !looksLikeWhatsappGroupLink(groupUrl)) {
-      setGroupError("أدخل رابط دعوة جروب واتساب مثل https://chat.whatsapp.com/AbCdEf123456");
+      // The hint under the field may be scrolled out of view.
+      setGroupError(GROUP_LINK_HINT);
+      toast.error(GROUP_LINK_HINT);
+      document.getElementById("course-whatsapp-group")?.focus();
       return;
     }
     setIsLoading(true);
